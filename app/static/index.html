@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark" data-fontsize="medium">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HotNews — Trình theo dõi & Đọc tin nóng</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Top App Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">🔥</div>
+      <div>
+        <div class="brand-title">HotNews</div>
+      </div>
+      <div class="sync-pill" id="syncPill" title="Trạng thái cập nhật tự động">
+        <span class="sync-dot" id="syncDot"></span>
+        <span id="syncText">Khởi động...</span>
+      </div>
+    </div>
+
+    <div class="search-box">
+      <span class="search-icon">🔍</span>
+      <input
+        type="text"
+        id="searchInput"
+        class="search-input"
+        placeholder="Tìm kiếm toàn văn bài báo, chủ đề, từ khóa... (Nhấn /)"
+      />
+      <button id="searchClearBtn" class="search-clear hidden" title="Xóa tìm kiếm">✕</button>
+    </div>
+
+    <div class="topbar-actions">
+      <button class="btn btn-primary" id="syncNowBtn" title="Thu thập tin mới ngay (Phím R)">
+        🔄 Cập nhật
+      </button>
+      <button class="btn" id="generateDigestBtn" title="Tổng hợp bản tin nóng trong ngày">
+        📋 Tổng hợp nhanh
+      </button>
+      <button class="btn btn-ghost" id="themeToggleBtn" title="Đổi giao diện Sáng / Tối">
+        🌗
+      </button>
+      <button class="btn" id="openSettingsBtn" title="Quản lý Nguồn tin, Từ khóa, AI & Proxy">
+        ⚙️ Cài đặt
+      </button>
+    </div>
+  </header>
+
+  <!-- Optional Network / Proxy Warning Banner -->
+  <div id="proxyBanner" class="alert-banner hidden">
+    <div>
+      ⚠️ <strong>Mạng của bạn yêu cầu xác thực Proxy (Lỗi 407)</strong> — Vui lòng cấu hình địa chỉ/tài khoản Proxy để ứng dụng tải tin tức từ Internet.
+    </div>
+    <button class="btn btn-sm btn-primary" id="openProxySettingsBtn">Cấu hình Proxy ngay</button>
+  </div>
+
+  <!-- Main 3-Pane Workspace -->
+  <main class="workspace" id="workspace">
+    <!-- Pane 1: Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-scroll">
+        <div class="nav-section-label">Dòng tin chính</div>
+        <button class="nav-item active" data-tab="hot" id="navHot">
+          <span class="nav-item-left"><span>🔥</span><span class="nav-item-text">Tin Hot trong ngày</span></span>
+          <span class="nav-badge" id="countHot">0</span>
+        </button>
+        <button class="nav-item" data-tab="latest" id="navLatest">
+          <span class="nav-item-left"><span>⚡</span><span class="nav-item-text">Tin Mới nhất</span></span>
+          <span class="nav-badge" id="countUnread">0</span>
+        </button>
+        <button class="nav-item" data-tab="digests" id="navDigests">
+          <span class="nav-item-left"><span>📋</span><span class="nav-item-text">Bản tin Tổng hợp</span></span>
+        </button>
+        <button class="nav-item" data-tab="saved" id="navSaved">
+          <span class="nav-item-left"><span>⭐</span><span class="nav-item-text">Đã lưu đọc sau</span></span>
+          <span class="nav-badge" id="countSaved">0</span>
+        </button>
+
+        <div class="nav-section-label">Chuyên mục</div>
+        <div id="categoryNavList"></div>
+
+        <div class="nav-section-label">
+          <span>Nguồn theo dõi</span>
+          <span id="sourceTotalLabel"></span>
+        </div>
+        <div id="sourceNavList"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-sm" style="flex:1" id="quickAddSourceBtn">➕ Nguồn tin</button>
+        <button class="btn btn-sm" style="flex:1" id="quickKeywordsBtn">🎯 Từ khóa</button>
+      </div>
+    </aside>
+
+    <!-- Pane 2: Article List -->
+    <section class="feed-pane">
+      <div class="feed-header">
+        <div class="feed-header-top">
+          <div class="feed-title" id="feedTitle">🔥 Tin Hot trong ngày</div>
+          <button class="btn btn-sm btn-ghost" id="markAllReadBtn" title="Đánh dấu tất cả đã đọc">
+            ✓ Đã đọc hết
+          </button>
+        </div>
+        <div class="feed-filters" id="feedFiltersBar">
+          <div class="chip-group">
+            <button class="chip active" id="dedupeChip" title="Gom các bài báo trùng sự kiện lại thành 1 mục">
+              Gom tin trùng
+            </button>
+            <button class="chip" id="unreadOnlyChip" title="Chỉ hiện bài chưa đọc">
+              Chưa đọc
+            </button>
+          </div>
+          <span style="font-size:11.5px; color:var(--text-muted)" id="listCountLabel">0 bài</span>
+        </div>
+      </div>
+
+      <div class="feed-list" id="feedList"></div>
+    </section>
+
+    <!-- Pane 3: Clean Reader -->
+    <section class="reader-pane">
+      <div class="reader-toolbar" id="readerToolbar">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button class="btn btn-sm btn-ghost" data-fsize="small" title="Chữ nhỏ">A-</button>
+          <button class="btn btn-sm btn-ghost" data-fsize="medium" title="Chữ vừa">A</button>
+          <button class="btn btn-sm btn-ghost" data-fsize="large" title="Chữ lớn">A+</button>
+        </div>
+        <div style="display:flex; align-items:center; gap:7px;" id="articleActionsBar" class="hidden">
+          <button class="btn btn-sm" id="extractCleanBtn" title="Tải toàn bộ nội dung sạch quảng cáo từ trang gốc">
+            📖 Chế độ đọc sạch
+          </button>
+          <button class="btn btn-sm" id="summarizeBtn" title="Tóm tắt nhanh ý chính (Phím S)">
+            🤖 Tóm tắt nhanh
+          </button>
+          <button class="btn btn-sm" id="saveArticleBtn" title="Lưu đọc sau (Phím B)">
+            ⭐ Lưu
+          </button>
+          <button class="btn btn-sm" id="openOriginalBtn" title="Mở bài gốc trên trình duyệt (Phím O)">
+            ↗ Bài gốc
+          </button>
+        </div>
+      </div>
+
+      <div class="reader-scroll" id="readerScroll">
+        <div class="empty-state" id="readerEmpty">
+          <div class="empty-icon">📰</div>
+          <div style="font-size:16px; font-weight:600; color:var(--text-secondary)">
+            Chọn một tin bên trái để đọc chế độ sạch quảng cáo
+          </div>
+          <div class="kbd-hint">
+            Phím tắt: <kbd>J</kbd> / <kbd>K</kbd> chuyển bài • <kbd>Space</kbd> cuộn trang •
+            <kbd>S</kbd> tóm tắt • <kbd>B</kbd> lưu tin • <kbd>O</kbd> mở trang gốc • <kbd>R</kbd> cập nhật
+          </div>
+        </div>
+
+        <article class="reader-container hidden" id="readerArticle"></article>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings & Management Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div style="font-weight:700; font-size:16px;">⚙️ Quản lý & Cài đặt HotNews</div>
+        <button class="btn btn-sm btn-ghost" id="closeSettingsBtn">✕ Đóng</button>
+      </div>
+      <div class="modal-tabs">
+        <button class="modal-tab active" data-mtab="sources">📡 Nguồn tin</button>
+        <button class="modal-tab" data-mtab="keywords">🎯 Từ khóa Hot / Chặn</button>
+        <button class="modal-tab" data-mtab="ai">🤖 Tóm tắt AI & Chung</button>
+        <button class="modal-tab" data-mtab="network">🌐 Kết nối & Proxy</button>
+      </div>
+      <div class="modal-body" id="modalBody">
+        <!-- Tab: Sources -->
+        <div class="mtab-pane" id="mtab-sources">
+          <div style="font-weight:600; margin-bottom:10px;">Thêm nguồn theo dõi mới</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Tên nguồn tin</label>
+              <input id="srcName" class="form-control" placeholder="VD: VnExpress Công nghệ, GitHub Blog..." />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Chuyên mục</label>
+              <input id="srcCategory" class="form-control" value="Công nghệ & AI" placeholder="VD: Thời sự VN, Tài chính..." />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Loại nguồn</label>
+              <select id="srcType" class="form-control">
+                <option value="rss">RSS / Atom Feed (Báo chí, Blog, Google News)</option>
+                <option value="reddit">Reddit JSON/Subreddit</option>
+                <option value="hackernews">Hacker News API</option>
+                <option value="scraper">Quét trang web bất kỳ (HTML Scraper)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Trọng số ưu tiên (1 - 30)</label>
+              <input id="srcWeight" type="number" class="form-control" value="14" min="1" max="30" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label">Đường dẫn URL (RSS Link hoặc địa chỉ trang tin)</label>
+              <div style="display:flex; gap:8px;">
+                <input id="srcUrl" class="form-control" style="flex:1" placeholder="https://..." />
+                <button class="btn btn-primary" id="addSourceSubmitBtn">➕ Thêm nguồn</button>
+              </div>
+            </div>
+          </div>
+          <div style="font-weight:600; margin-top:16px;">Danh sách nguồn đang cấu hình</div>
+          <div class="table-list" id="sourcesTableList"></div>
+        </div>
+
+        <!-- Tab: Keywords -->
+        <div class="mtab-pane hidden" id="mtab-keywords">
+          <p style="font-size:13px; color:var(--text-secondary); margin-bottom:12px;">
+            Hệ thống tự động cộng điểm Hot khi tiêu đề/mô tả chứa từ khóa bạn quan tâm, hoặc ẩn hoàn toàn các tin chứa từ khóa bạn muốn chặn.
+          </p>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Từ khóa hoặc cụm từ</label>
+              <input id="kwText" class="form-control" placeholder="VD: bán dẫn, cổ phiếu, lãi suất, showbiz..." />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Hành động</label>
+              <div style="display:flex; gap:8px;">
+                <select id="kwAction" class="form-control" style="flex:1">
+                  <option value="boost">🔥 Ưu tiên tăng điểm Hot (+12đ)</option>
+                  <option value="notify">🔔 Siêu ưu tiên & Báo nóng (+25đ)</option>
+                  <option value="mute">🚫 Ẩn / Chặn tin chứa từ này</option>
+                </select>
+                <button class="btn btn-primary" id="addKwSubmitBtn">Lưu</button>
+              </div>
+            </div>
+          </div>
+          <div class="table-list" id="keywordsTableList"></div>
+        </div>
+
+        <!-- Tab: AI & General -->
+        <div class="mtab-pane hidden" id="mtab-ai">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Chu kỳ tự động cập nhật (phút)</label>
+              <input id="setRefreshMin" type="number" class="form-control" min="5" max="240" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Số bài tối đa tải mỗi nguồn</label>
+              <input id="setMaxPerSource" type="number" class="form-control" min="10" max="60" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Thông báo Windows khi có tin nóng</label>
+              <select id="setEnableNotify" class="form-control">
+                <option value="true">Bật thông báo góc màn hình</option>
+                <option value="false">Tắt thông báo</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Ngưỡng điểm báo nóng (10 - 95)</label>
+              <input id="setNotifyThreshold" type="number" class="form-control" min="10" max="95" />
+            </div>
+
+            <div class="form-group full" style="margin-top:8px; padding-top:12px; border-top:1px solid var(--border);">
+              <div style="font-weight:600; margin-bottom:4px;">Cấu hình AI Tóm tắt (Tùy chọn)</div>
+              <div style="font-size:12px; color:var(--text-muted);">
+                Nếu để trống API Key, ứng dụng vẫn tóm tắt nhanh hoàn toàn miễn phí bằng thuật toán trích xuất cục bộ.
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nhà cung cấp AI</label>
+              <select id="setAiProvider" class="form-control">
+                <option value="gemini">Google Gemini API</option>
+                <option value="openai">OpenAI / Tương thích OpenAI</option>
+                <option value="ollama">Ollama (Chạy AI Offline trên máy)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Tên Model</label>
+              <input id="setAiModel" class="form-control" placeholder="gemini-2.5-flash / gpt-4o-mini / llama3.2" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label">API Key (Để trống nếu dùng tóm tắt cục bộ hoặc Ollama)</label>
+              <input id="setAiKey" type="password" class="form-control" placeholder="AIza... hoặc sk-..." />
+            </div>
+            <div class="form-group full">
+              <label class="form-label">Base URL (Dành cho Ollama hoặc OpenAI-compatible)</label>
+              <input id="setAiBaseUrl" class="form-control" placeholder="http://localhost:11434/v1" />
+            </div>
+          </div>
+          <button class="btn btn-primary" id="saveGeneralSettingsBtn">💾 Lưu cài đặt</button>
+        </div>
+
+        <!-- Tab: Network & Proxy -->
+        <div class="mtab-pane hidden" id="mtab-network">
+          <p style="font-size:13px; color:var(--text-secondary); margin-bottom:14px;">
+            Hỗ trợ môi trường mạng doanh nghiệp hoặc Proxy có tài khoản xác thực.
+          </p>
+          <div class="form-grid">
+            <div class="form-group full">
+              <label class="form-label">Chế độ kết nối Internet</label>
+              <select id="setProxyMode" class="form-control">
+                <option value="auto">Tự động theo cấu hình Windows / Hệ thống</option>
+                <option value="none">Kết nối trực tiếp (Bỏ qua Proxy hệ thống)</option>
+                <option value="custom">Sử dụng Proxy tùy chỉnh (Hỗ trợ user:password)</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label class="form-label">Địa chỉ Proxy tùy chỉnh</label>
+              <input
+                id="setProxyUrl"
+                class="form-control"
+                placeholder="Ví dụ: http://username:password@10.220.1.204:9090"
+              />
+            </div>
+          </div>
+          <button class="btn btn-primary" id="saveNetworkSettingsBtn">💾 Lưu & Cập nhật lại nguồn tin</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastBox" class="toast hidden"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

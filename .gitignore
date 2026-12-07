@@ -1,0 +1,35 @@
+# Compiled Windows binaries & PyInstaller artifacts
+*.exe
+build/
+dist/
+*.spec
+
+# Local runtime data, SQLite databases, API keys/proxy settings & Edge WebView profile
+data/*
+!data/.gitkeep
+!data/hotnews.ico
+
+# Python bytecode & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+
+# Test & coverage caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment variables & local secrets
+.env
+.env.*
+
+# IDE & OS files
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store
